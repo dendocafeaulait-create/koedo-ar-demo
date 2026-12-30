@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>小江戸川越 AR観光マップ（デモ）</title>
+<style>
+  :root {
+    --bg-dark: #141210;
+    --accent: #e05a2b;
+    --gold: #f5b942;
+    --rain: #38bdf8;
+    --card-bg: rgba(20, 18, 16, 0.78);
+    --card-border: rgba(255, 255, 255, 0.22);
+    --text: #fffaf2;
+    --muted: #d6ccc0;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    margin: 0;
+    background: #0d0c0b;
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+
+  .phone-frame {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: #1c1917;
+    user-select: none;
+    touch-action: pan-y;
+  }
+
+  @media (min-width: 520px) {
+    .phone-frame {
+      width: 400px;
+      height: 820px;
+      max-height: 94vh;
+      border-radius: 36px;
+      border: 8px solid #2b2724;
+      box-shadow: 0 28px 80px rgba(0,0,0,0.75);
+    }
+  }
+
+  /* Camera & Simulated Street Background */
+  #realCamera {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: none;
+    z-index: 1;
+  }
+
+  .street-scene {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+    background: linear-gradient(180deg, #3b6ea5 0%, #6ea1cc 42%, #c9d8e0 62%, #50463d 62%, #3a322c 100%);
+    transition: background 0.6s ease;
+  }
+
+  .street-scene.rainy {
+    background: linear-gradient(180deg, #22303f 0%, #3a4f63 45%, #5b6d7a 62%, #2f2b27 62%, #221f1c 100%);
+  }
+
+  .skyline-strip {
+    position: absolute;
+    bottom: 38%;
+    left: 0;
+    width: 2400px;
+    height: 220px;
+    display: flex;
+    align-items: flex-end;
+    will-change: transform;
+  }
+
+  .kura {
+    position: relative;
+    flex-shrink: 0;
+    margin-right: 12px;
+    border-radius: 4px 4px 0 0;
+    box-shadow: inset 0 6px 0 rgba(0,0,0,0.35);
+  }
+  .kura::before {
+    content: "";
+    position: absolute;
+    top: -22px;
+    left: -8px;
+    right: -8px;
+    height: 24px;
+    background: #1a1816;
+    clip-path: polygon(8% 0%, 92% 0%, 100% 100%, 0% 100%);
+  }
+  .kura::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 14%;
+    right: 14%;
+    height: 44px;
+    background: #3d281a;
+    border-top: 4px solid #1e1612;
+  }
+  .noren {
+    position: absolute;
+    bottom: 44px;
+    left: 18%;
+    right: 18%;
+    height: 18px;
+    display: flex;
+    gap: 3px;
+  }
+  .noren span {
+    flex: 1;
+    background: #9f2a2b;
+    border-radius: 0 0 3px 3px;
+  }
+  .kura.alt .noren span { background: #1e3a5f; }
+  .kura.cream { background: #d6c8b0; }
+  .kura.dark { background: #26221f; }
+  .kura.brown { background: #4a3a2f; }
+
+  .bell-tower {
+    position: relative;
+    width: 68px;
+    height: 185px;
+    background: linear-gradient(90deg, #3c2a1e, #593f2d, #3c2a1e);
+    margin: 0 26px;
+    flex-shrink: 0;
+    border-radius: 2px 2px 0 0;
+  }
+  .bell-tower::before {
+    content: "";
+    position: absolute;
+    top: -26px;
+    left: -12px;
+    right: -12px;
+    height: 28px;
+    background: #191614;
+    clip-path: polygon(22% 0%, 78% 0%, 100% 100%, 0% 100%);
+  }
+  .bell-tower::after {
+    content: "";
+    position: absolute;
+    top: 16px;
+    left: 14px;
+    right: 14px;
+    height: 24px;
+    background: #1d1510;
+    border: 2px solid #7c5c43;
+  }
+
+  .road {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 38%;
+    background:
+      linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(0,0,0,0.28) 100%),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.04) 0 40px, transparent 40px 80px);
+  }
+  .road-center-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 6px;
+    transform: translateX(-50%);
+    background: repeating-linear-gradient(180deg, rgba(255,255,255,0.45) 0 22px, transparent 22px 46px);
+  }
+
+  /* Rain Overlay */
+  .rain-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+    background-image:
+      repeating-linear-gradient(102deg, rgba(186,230,253,0.0) 0px, rgba(186,230,253,0.0) 26px, rgba(186,230,253,0.28) 27px, rgba(186,230,253,0.0) 28px);
+    background-size: 100% 100%;
+    animation: rainfall 0.45s linear infinite;
+  }
+  .rain-layer.active { opacity: 1; }
+  @keyframes rainfall {
+    from { background-position: 0 0; }
+    to { background-position: -32px 110px; }
+  }
+
+  /* Top HUD */
+  .hud-top {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    padding: 12px 12px 8px;
+    background: linear-gradient(180deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0) 100%);
+  }
+
+  .hud-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    background: rgba(0,0,0,0.45);
+    border: 1px solid rgba(255,255,255,0.18);
+    padding: 5px 10px;
+    border-radius: 999px;
+    backdrop-filter: blur(8px);
+  }
+  .brand .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 8px #22c55e;
+  }
+
+  .lang-switch {
+    display: flex;
+    gap: 3px;
+    background: rgba(0,0,0,0.45);
+    padding: 3px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.16);
+    backdrop-filter: blur(8px);
+  }
+  .lang-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 7px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .lang-btn.active {
+    background: var(--text);
+    color: #141210;
+  }
+
+  /* Compass Bar */
+  .compass {
+    position: relative;
+    height: 30px;
+    background: rgba(0,0,0,0.48);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 999px;
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    font-size: 11px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .compass-center {
+    color: var(--gold);
+    font-variant-numeric: tabular-nums;
+  }
+  .weather-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.12);
+    font-size: 11px;
+    cursor: pointer;
+    border: 1px solid rgba(255,255,255,0.2);
+    color: var(--text);
+  }
+  .weather-chip.rainy {
+    background: rgba(56,189,248,0.28);
+    border-color: rgba(56,189,248,0.7);
+  }
+
+  /* Category Chips */
+  .categories {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .categories::-webkit-scrollbar { display: none; }
+  .cat-btn {
+    flex-shrink: 0;
+    border: 1px solid rgba(255,255,255,0.22);
+    background: rgba(0,0,0,0.48);
+    color: var(--text);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+  }
+  .cat-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  /* AR Layer */
+  .ar-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  .ar-pin {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    pointer-events: auto;
+    cursor: pointer;
+    transition: transform 0.15s ease, opacity 0.2s ease;
+    will-change: left, top, opacity;
+  }
+  .ar-pin:active { transform: translate(-50%, -50%) scale(0.94); }
+
+  .ar-card {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 148px;
+    max-width: 196px;
+    padding: 8px 10px;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 10px 26px rgba(0,0,0,0.45);
+  }
+  .ar-card.highlight {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 2px rgba(245,185,66,0.3), 0 12px 28px rgba(0,0,0,0.55);
+  }
+  .ar-card.rain-deal {
+    border-color: var(--rain);
+  }
+
+  .ar-item-cutout {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.28), rgba(255,255,255,0.04));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    flex-shrink: 0;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,0.45));
+  }
+
+  .ar-info { min-width: 0; }
+  .ar-name {
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ar-meta {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 3px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .ar-price {
+    color: var(--gold);
+    font-weight: 800;
+  }
+  .ar-badge {
+    position: absolute;
+    top: -9px;
+    right: 8px;
+    background: var(--rain);
+    color: #082f49;
+    font-size: 9px;
+    font-weight: 900;
+    padding: 2px 6px;
+    border-radius: 999px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+  }
+  .ar-stem {
+    width: 2px;
+    height: 18px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.8), rgba(255,255,255,0));
+    margin: 0 auto;
+  }
+  .ar-anchor-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #fff;
+    margin: -4px auto 0;
+    box-shadow: 0 0 10px rgba(255,255,255,0.9);
+  }
+
+  /* Direction Indicator Toast */
+  .tour-caption {
+    position: absolute;
+    bottom: 92px;
+    left: 14px;
+    right: 14px;
+    z-index: 18;
+    background: rgba(0,0,0,0.68);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 14px;
+    padding: 8px 12px;
+    font-size: 12px;
+    line-height: 1.4;
+    text-align: center;
+    backdrop-filter: blur(8px);
+    pointer-events: none;
+  }
+
+  /* Bottom Controls */
+  .hud-bottom {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    padding: 10px 12px 18px;
+    background: linear-gradient(0deg, rgba(0,0,0,0.84) 0%, rgba(0,0,0,0) 100%);
+    display: flex;
+    gap: 6px;
+  }
+  .ctrl-btn {
+    flex: 1;
+    border: 1px solid rgba(255,255,255,0.22);
+    background: rgba(25,22,20,0.82);
+    color: var(--text);
+    font-size: 11px;
+    font-weight: 800;
+    padding: 10px 6px;
+    border-radius: 12px;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+  }
+  .ctrl-btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .ctrl-btn.active {
+    background: #16a34a;
+    border-color: #16a34a;
+  }
+
+  /* Bottom Sheet (Shop Details / Merchant Mode) */
+  .sheet-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    background: rgba(0,0,0,0.55);
+    display: none;
+    align-items: flex-end;
+  }
+  .sheet-backdrop.open { display: flex; }
+
+  .sheet {
+    width: 100%;
+    max-height: 78%;
+    overflow-y: auto;
+    background: #1d1a17;
+    border-top: 1px solid rgba(255,255,255,0.18);
+    border-radius: 24px 24px 0 0;
+    padding: 14px 16px 24px;
+    animation: slideUp 0.22s ease;
+  }
+  @keyframes slideUp {
+    from { transform: translateY(30px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  .sheet-handle {
+    width: 40px; height: 4px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.25);
+    margin: 0 auto 12px;
+  }
+  .sheet-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .sheet-title { font-size: 18px; font-weight: 800; margin: 0; }
+  .sheet-sub { font-size: 12px; color: var(--muted); margin: 4px 0 0; }
+  .close-btn {
+    border: none;
+    background: rgba(255,255,255,0.12);
+    color: var(--text);
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    font-size: 16px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .product-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 14px 0;
+  }
+  .product-card {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 14px;
+    padding: 10px;
+    text-align: center;
+  }
+  .product-emoji {
+    font-size: 32px;
+    filter: drop-shadow(0 6px 8px rgba(0,0,0,0.45));
+  }
+  .product-name { font-size: 12px; font-weight: 700; margin-top: 4px; }
+  .product-price { font-size: 13px; font-weight: 800; color: var(--gold); margin-top: 2px; }
+
+  .sheet-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .action-btn {
+    width: 100%;
+    border: none;
+    padding: 12px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    text-decoration: none;
+    text-align: center;
+    display: block;
+  }
+  .action-btn.map { background: #2563eb; color: #fff; }
+  .action-btn.point { background: var(--gold); color: #1c1917; }
+  .action-btn.subtle { background: rgba(255,255,255,0.1); color: var(--text); }
+
+  .merchant-box {
+    margin-top: 12px;
+    padding: 12px;
+    background: rgba(56,189,248,0.1);
+    border: 1px solid rgba(56,189,248,0.35);
+    border-radius: 14px;
+    font-size: 12px;
+  }
+  .merchant-stat {
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .merchant-stat:last-child { border-bottom: none; }
+</style>
+</head>
+<body>
+
+<div class="phone-frame" id="phoneFrame">
+  <!-- Real Camera Video (activated in Camera mode) -->
+  <video id="realCamera" playsinline muted autoplay></video>
+
+  <!-- Simulated Kawagoe Street (works everywhere, zero API) -->
+  <div class="street-scene" id="streetScene">
+    <div class="skyline-strip" id="skylineStrip">
+      <div class="kura dark" style="width:120px;height:130px;"><div class="noren"><span></span><span></span><span></span></div></div>
+      <div class="kura cream alt" style="width:140px;height:145px;"><div class="noren"><span></span><span></span><span></span><span></span></div></div>
+      <div class="kura brown" style="width:110px;height:118px;"><div class="noren"><span></span><span></span><span></span></div></div>
+      <div class="bell-tower"></div>
+      <div class="kura dark alt" style="width:135px;height:138px;"><div class="noren"><span></span><span></span><span></span></div></div>
+      <div class="kura cream" style="width:125px;height:126px;"><div class="noren"><span></span><span></span><span></span></div></div>
+      <div class="kura dark" style="width:145px;height:150px;"><div class="noren"><span></span><span></span><span></span><span></span></div></div>
+      <div class="kura brown alt" style="width:118px;height:122px;"><div class="noren"><span></span><span></span><span></span></div></div>
+      <div class="kura cream" style="width:132px;height:134px;"><div class="noren"><span></span><span></span><span></span></div></div>
+      <div class="kura dark alt" style="width:120px;height:130px;"><div class="noren"><span></span><span></span><span></span></div></div>
+      <div class="bell-tower"></div>
+      <div class="kura brown" style="width:130px;height:125px;"><div class="noren"><span></span><span></span><span></span></div></div>
+      <div class="kura cream alt" style="width:140px;height:140px;"><div class="noren"><span></span><span></span><span></span></div></div>
+    </div>
+    <div class="road">
+      <div class="road-center-line"></div>
+    </div>
+  </div>
+
+  <!-- Rain Effect -->
+  <div class="rain-layer" id="rainLayer"></div>
+
+  <!-- Top HUD -->
+  <div class="hud-top">
+    <div class="hud-row">
+      <div class="brand"><span class="dot"></span><span id="brandText">小江戸ARマップ</span></div>
+      <div class="lang-switch">
+        <button class="lang-btn active" data-lang="ja">JA</button>
+        <button class="lang-btn" data-lang="en">EN</button>
+        <button class="lang-btn" data-lang="zh">中文</button>
+        <button class="lang-btn" data-lang="ko">한국</button>
+      </div>
+    </div>
+
+    <div class="compass">
+      <span id="dirLeft">W</span>
+      <span class="compass-center" id="headingText">N 0°</span>
+      <button class="weather-chip" id="weatherToggle">☀️ <span id="weatherLabel">晴れ</span></button>
+    </div>
+
+    <div class="categories" id="categoryBar"></div>
+  </div>
+
+  <!-- Floating AR Pins -->
+  <div class="ar-layer" id="arLayer"></div>
+
+  <!-- Tour / Hint Caption -->
+  <div class="tour-caption" id="tourCaption"></div>
+
+  <!-- Bottom Controls -->
+  <div class="hud-bottom">
+    <button class="ctrl-btn primary" id="tourBtn">▶ 自動ツアー</button>
+    <button class="ctrl-btn" id="cameraBtn">📷 カメラAR</button>
+    <button class="ctrl-btn" id="merchantBtn">🏪 店舗管理</button>
+  </div>
+
+  <!-- Detail Bottom Sheet -->
+  <div class="sheet-backdrop" id="sheetBackdrop">
+    <div class="sheet" id="sheetContent"></div>
+  </div>
+</div>
+
+<script>
+const I18N = {
+  ja: {
+    brand: "小江戸ARマップ",
+    sunny: "晴れ",
+    rainy: "雨（割引中）",
+    tourStart: "▶ 自動ツアー",
+    tourStop: "⏸ 停止",
+    camOn: "📷 カメラAR",
+    camOff: "🏙 街デモ",
+    merchant: "🏪 店舗管理",
+    rainBadge: "雨宿り割",
+    hint: "← 左右にスワイプで周りを見渡せます →　ピンをタップで詳細表示",
+    tourCaption: (name, item, dist) => `🎥 ${dist}先に「${name}」が見えています（${item}）`,
+    openMap: "🗺 Googleマップでルートを開く（API無料）",
+    usePoint: "🎟 共通ポイントを使う（+10pt / 履歴記録）",
+    pointDone: "ポイントを10pt記録しました！店舗側の履歴にも反映されました。",
+    cats: { all: "すべて", food: "食べ歩き", cafe: "カフェ・休憩", gift: "お土産", spot: "名所" },
+    merchantTitle: "店舗側スマホ画面（イメージ）",
+    merchantSub: "2万円台の安いAndroidスマホ1台＋QRで完結",
+    merchantRainToggle: "雨の日キャンペーンを全観光客に配信",
+    merchantHistory: "本日のアプリ経由実績（デモ）",
+    visits: "ARからの来店・タップ数",
+    pointsUsed: "共通ポイント利用件数",
+    feeEst: "運営収入イメージ（成果報酬）",
+    close: "閉じる",
+    on: "ON（配信中）",
+    off: "OFF"
+  },
+  en: {
+    brand: "Koedo AR Map",
+    sunny: "Sunny",
+    rainy: "Rain Deals",
+    tourStart: "▶ Auto Tour",
+    tourStop: "⏸ Pause",
+    camOn: "📷 Live Cam",
+    camOff: "🏙 Street Demo",
+    merchant: "🏪 Store UI",
+    rainBadge: "Rain Deal",
+    hint: "← Swipe left/right to look around →  Tap a pin for details",
+    tourCaption: (name, item, dist) => `🎥 ${name} is ${dist} ahead (${item})`,
+    openMap: "🗺 Open Route in Google Maps (Free)",
+    usePoint: "🎟 Use Shared Points (+10pt)",
+    pointDone: "Recorded +10pt! Logged to the store dashboard.",
+    cats: { all: "All", food: "Street Food", cafe: "Cafe & Rest", gift: "Souvenir", spot: "Landmark" },
+    merchantTitle: "Store Smartphone Dashboard (Demo)",
+    merchantSub: "Runs on any ¥20k Android phone + 1 QR code",
+    merchantRainToggle: "Broadcast Rainy-Day Discount to Tourists",
+    merchantHistory: "Today's App Tracking (Demo)",
+    visits: "AR Pin Taps / Visits",
+    pointsUsed: "Shared Points Redeemed",
+    feeEst: "Platform Revenue (Performance-based)",
+    close: "Close",
+    on: "ON (Live)",
+    off: "OFF"
+  },
+  zh: {
+    brand: "小江户AR导览",
+    sunny: "晴",
+    rainy: "雨天优惠",
+    tourStart: "▶ 自动巡览",
+    tourStop: "⏸ 暂停",
+    camOn: "📷 实景AR",
+    camOff: "🏙 街景演示",
+    merchant: "🏪 商家端",
+    rainBadge: "雨天特惠",
+    hint: "← 左右滑动环顾四周 →　点击标签查看详情",
+    tourCaption: (name, item, dist) => `🎥 前方${dist}发现「${name}」（${item}）`,
+    openMap: "🗺 在Google地图中导航（免费）",
+    usePoint: "🎟 使用通用积分（+10pt）",
+    pointDone: "已记录10积分！已同步至商家后台。",
+    cats: { all: "全部", food: "小吃", cafe: "咖啡休息", gift: "伴手礼", spot: "景点" },
+    merchantTitle: "商家端手机界面（演示）",
+    merchantSub: "一台普通安卓手机＋一张二维码即可完成",
+    merchantRainToggle: "向所有游客推送雨天优惠",
+    merchantHistory: "今日导流记录（演示）",
+    visits: "AR点击 / 到店数",
+    pointsUsed: "通用积分使用次数",
+    feeEst: "平台收益预估（按效果计费）",
+    close: "关闭",
+    on: "开启（推送中）",
+    off: "关闭"
+  },
+  ko: {
+    brand: "고에도 AR지도",
+    sunny: "맑음",
+    rainy: "비 할인중",
+    tourStart: "▶ 자동 투어",
+    tourStop: "⏸ 일시정지",
+    camOn: "📷 카메라AR",
+    camOff: "🏙 거리 데모",
+    merchant: "🏪 매장 관리",
+    rainBadge: "우천 할인",
+    hint: "← 좌우로 스와이프해 둘러보세요 →　핀을 누르면 상세 보기",
+    tourCaption: (name, item, dist) => `🎥 ${dist} 앞에 '${name}' (${item})`,
+    openMap: "🗺 Google 지도로 길찾기 (무료)",
+    usePoint: "🎟 공통 포인트 사용 (+10pt)",
+    pointDone: "10pt 적립 완료! 매장 내역에도 반영되었습니다.",
+    cats: { all: "전체", food: "길거리음식", cafe: "카페·휴식", gift: "기념품", spot: "명소" },
+    merchantTitle: "매장용 스마트폰 화면 (데모)",
+    merchantSub: "저렴한 안드로이드폰 1대 + QR로 해결",
+    merchantRainToggle: "비 오는 날 할인 캠페인 전체 발송",
+    merchantHistory: "오늘의 앱 유입 실적 (데모)",
+    visits: "AR 핀 클릭 / 방문",
+    pointsUsed: "공통 포인트 사용 건수",
+    feeEst: "플랫폼 수익 (성과 기반)",
+    close: "닫기",
+    on: "ON (노출중)",
+    off: "OFF"
+  }
+};
+
+// Demo spots around Kurazukuri Street (Kawagoe) — Zero API!
+const SPOTS = [
+  {
+    id: 1, bearing: 32, dist: 35, yPct: 48, cat: "food", emoji: "🍡",
+    rainDeal: true, rainText: { ja: "¥50引き", en: "¥50 OFF", zh: "减50日元", ko: "50엔 할인" },
+    name: { ja: "蔵の団子屋", en: "Kura Dango Shop", zh: "藏造团子店", ko: "쿠라 당고집" },
+    price: "¥150〜",
+    item: { ja: "焼きだんご", en: "Grilled Dango", zh: "烤团子", ko: "구운 당고" },
+    desc: { ja: "香ばしい醤油の焼きだんご。食べ歩きの定番！", en: "Savory soy-glazed grilled dango.", zh: "经典酱油烤团子。", ko: "고소한 간장 구운 당고." },
+    q: "川越 菓子屋横丁 団子",
+    products: [
+      { emoji: "🍡", name: { ja: "焼きだんご", en: "Soy Dango", zh: "烤团子", ko: "간장 당고" }, price: "¥150" },
+      { emoji: "🍵", name: { ja: "冷たい緑茶", en: "Iced Green Tea", zh: "冰绿茶", ko: "아이스 녹차" }, price: "¥200" }
+    ]
+  },
+  {
+    id: 2, bearing: 78, dist: 60, yPct: 38, cat: "spot", emoji: "🔔",
+    rainDeal: false,
+    name: { ja: "時の鐘", en: "Bell of Time", zh: "时之钟", ko: "토키노카네" },
+    price: "FREE",
+    item: { ja: "撮影スポット", en: "Photo Spot", zh: "打卡地标", ko: "포토 스팟" },
+    desc: { ja: "川越のシンボル。1日4回（6/12/15/18時）鐘が鳴ります。", en: "Kawagoe's iconic wooden bell tower.", zh: "川越代表性地标。", ko: "가와고에의 상징 종탑." },
+    q: "川越 時の鐘",
+    products: [
+      { emoji: "📸", name: { ja: "ベスト撮影位置", en: "Best Photo Angle", zh: "最佳拍摄点", ko: "포토존" }, price: "FREE" },
+      { emoji: "⛩", name: { ja: "薬師神社（隣）", en: "Yakushi Shrine", zh: "药师神社", ko: "야쿠시 신사" }, price: "FREE" }
+    ]
+  },
+  {
+    id: 3, bearing: 122, dist: 45, yPct: 50, cat: "food", emoji: "🍠",
+    rainDeal: true, rainText: { ja: "1個おまけ", en: "+1 Mini", zh: "送1个", ko: "1개 서비스" },
+    name: { ja: "小江戸おいも堂", en: "Koedo Sweet Potato", zh: "小江户红薯店", ko: "고에도 고구마" },
+    price: "¥350",
+    item: { ja: "芋チップス・恋もなか", en: "Potato Chips", zh: "红薯片", ko: "고구마칩" },
+    desc: { ja: "川越名物のさつまいもスイーツ。揚げたてサクサク。", en: "Crispy local sweet potato snacks.", zh: "川越特产红薯甜点。", ko: "가와고에 명물 고구마 디저트." },
+    q: "川越 一番街 さつまいも",
+    products: [
+      { emoji: "🍠", name: { ja: "パリパリ芋チップ", en: "Potato Chips", zh: "香脆红薯片", ko: "고구마 칩" }, price: "¥350" },
+      { emoji: "🍦", name: { ja: "紫いもソフト", en: "Purple Potato Soft", zh: "紫薯冰淇淋", ko: "자색고구마 아이스" }, price: "¥450" }
+    ]
+  },
+  {
+    id: 4, bearing: 195, dist: 80, yPct: 44, cat: "cafe", emoji: "☕",
+    rainDeal: true, rainText: { ja: "雨宿り10%OFF", en: "10% OFF", zh: "9折", ko: "10% 할인" },
+    name: { ja: "蔵カフェ・つむぎ", en: "Kura Cafe Tsumugi", zh: "藏造咖啡馆", ko: "쿠라 카페" },
+    price: "¥550",
+    item: { ja: "抹茶ラテ＆休憩席", en: "Matcha Latte", zh: "抹茶拿铁", ko: "말차 라떼" },
+    desc: { ja: "雨の日にぴったりの落ち着いた蔵カフェ。Wi-Fi・充電あり。", en: "Cozy warehouse cafe with Wi-Fi.", zh: "雨天避雨好去处，提供Wi-Fi。", ko: "비 올 때 쉬어가기 좋은 카페." },
+    q: "川越 蔵造り カフェ",
+    products: [
+      { emoji: "🍵", name: { ja: "濃い抹茶ラテ", en: "Rich Matcha Latte", zh: "浓抹茶拿铁", ko: "진한 말차 라떼" }, price: "¥550" },
+      { emoji: "🍰", name: { ja: "芋チーズケーキ", en: "Potato Cheesecake", zh: "红薯芝士蛋糕", ko: "고구마 치즈케이크" }, price: "¥600" }
+    ]
+  },
+  {
+    id: 5, bearing: 268, dist: 55, yPct: 52, cat: "gift", emoji: "🍺",
+    rainDeal: false,
+    name: { ja: "川越クラフト酒場", en: "Kawagoe Craft Shop", zh: "川越精酿酒铺", ko: "가와고에 수제맥주" },
+    price: "¥680",
+    item: { ja: "地ビールお土産", en: "Local Craft Beer", zh: "当地精酿", ko: "지역 수제맥주" },
+    desc: { ja: "川越発のクラフトビール飲み比べ＆ギフト販売。", en: "Famous local craft beer gifts.", zh: "川越特色精酿啤酒礼盒。", ko: "가와고에 로컬 맥주 선물." },
+    q: "川越 クラフトビール",
+    products: [
+      { emoji: "🍺", name: { ja: "紅赤エール", en: "Beniaka Ale", zh: "红赤艾尔", ko: "베니아카 에일" }, price: "¥680" },
+      { emoji: "🎁", name: { ja: "3本ギフトセット", en: "3-Bottle Gift", zh: "3瓶礼盒", ko: "3병 선물세트" }, price: "¥2,200" }
+    ]
+  },
+  {
+    id: 6, bearing: 325, dist: 70, yPct: 42, cat: "food", emoji: "🍧",
+    rainDeal: true, rainText: { ja: "トッピング無料", en: "Free Topping", zh: "免费加料", ko: "토핑 무료" },
+    name: { ja: "菓子屋横丁・飴工房", en: "Candy Alley Shop", zh: "点心胡同糖果铺", ko: "과자골목 사탕집" },
+    price: "¥300",
+    item: { ja: "手作り飴・ふ菓子", en: "Handmade Candy", zh: "手工糖果", ko: "수제 사탕" },
+    desc: { ja: "懐かしい昔ながらの駄菓子と手作り飴が並ぶ横丁。", en: "Nostalgic traditional candy shop.", zh: "怀旧传统手工糖果店。", ko: "정겨운 전통 수제 사탕 가게." },
+    q: "川越 菓子屋横丁",
+    products: [
+      { emoji: "🍬", name: { ja: "組み飴", en: "Art Candy", zh: "手工糖", ko: "수제 사탕" }, price: "¥300" },
+      { emoji: "🍘", name: { ja: "長いふ菓子", en: "Long Fugashi", zh: "长条麸果子", ko: "긴 후가시" }, price: "¥220" }
+    ]
+  }
+];
+
+let state = {
+  lang: "ja",
+  heading: 42,
+  cat: "all",
+  rainy: false,
+  touring: false,
+  liveCam: false,
+  visits: 128,
+  pointsUsed: 34,
+  stream: null
+};
+
+const skylineStrip = document.getElementById("skylineStrip");
+const arLayer = document.getElementById("arLayer");
+const headingText = document.getElementById("headingText");
+const dirLeft = document.getElementById("dirLeft");
+const tourCaption = document.getElementById("tourCaption");
+const sheetBackdrop = document.getElementById("sheetBackdrop");
+const sheetContent = document.getElementById("sheetContent");
+const phoneFrame = document.getElementById("phoneFrame");
+
+function t() { return I18N[state.lang]; }
+
+function compassLabel(deg) {
+  const dirs = ["N","NE","E","SE","S","SW","W","NW"];
+  return dirs[Math.round(((deg % 360) + 360) % 360 / 45) % 8];
+}
+
+function normAngle(a) {
+  let d = ((a + 180) % 360 + 360) % 360 - 180;
+  return d;
+}
+
+function renderCategories() {
+  const bar = document.getElementById("categoryBar");
+  const cats = t().cats;
+  bar.innerHTML = Object.keys(cats).map(k =>
+    `<button class="cat-btn ${state.cat === k ? "active" : ""}" data-cat="${k}">${cats[k]}</button>`
+  ).join("");
+  bar.querySelectorAll(".cat-btn").forEach(btn => {
+    btn.onclick = () => { state.cat = btn.dataset.cat; renderAll(); };
+  });
+}
+
+function renderStaticText() {
+  document.getElementById("brandText").textContent = t().brand;
+  document.getElementById("weatherLabel").textContent = state.rainy ? t().rainy : t().sunny;
+  const wBtn = document.getElementById("weatherToggle");
+  wBtn.textContent = (state.rainy ? "🌧️ " : "☀️ ") + (state.rainy ? t().rainy : t().sunny);
+  wBtn.classList.toggle("rainy", state.rainy);
+
+  const tourBtn = document.getElementById("tourBtn");
+  tourBtn.textContent = state.touring ? t().tourStop : t().tourStart;
+  tourBtn.classList.toggle("active", state.touring);
+
+  document.getElementById("cameraBtn").textContent = state.liveCam ? t().camOff : t().camOn;
+  document.getElementById("merchantBtn").textContent = t().merchant;
+  document.getElementById("streetScene").classList.toggle("rainy", state.rainy);
+  document.getElementById("rainLayer").classList.toggle("active", state.rainy);
+}
+
+function renderAR() {
+  const h = ((state.heading % 360) + 360) % 360;
+  headingText.textContent = `${compassLabel(h)} ${Math.round(h)}°`;
+  dirLeft.textContent = compassLabel(h - 45);
+
+  const panPx = -((h / 360) * 1400);
+  skylineStrip.style.transform = `translate3d(${panPx}px, 0, 0)`;
+
+  const fov = 95;
+  const visible = SPOTS.filter(s => state.cat === "all" || s.cat === state.cat);
+  let nearestSpot = null;
+  let nearestDelta = 999;
+
+  arLayer.innerHTML = "";
+  visible.forEach(spot => {
+    const delta = normAngle(spot.bearing - h);
+    if (Math.abs(delta) > fov / 2 + 12) return;
+
+    const xPct = 50 + (delta / (fov / 2)) * 46;
+    const isCenter = Math.abs(delta) < 18;
+    if (Math.abs(delta) < nearestDelta) {
+      nearestDelta = Math.abs(delta);
+      nearestSpot = spot;
+    }
+
+    const pin = document.createElement("div");
+    pin.className = "ar-pin";
+    pin.style.left = `${xPct}%`;
+    pin.style.top = `${spot.yPct}%`;
+    pin.style.zIndex = Math.round(100 - Math.abs(delta));
+    pin.style.opacity = Math.abs(delta) > fov / 2 ? 0.35 : 1;
+
+    const showRain = state.rainy && spot.rainDeal;
+    pin.innerHTML = `
+      <div class="ar-card ${isCenter ? "highlight" : ""} ${showRain ? "rain-deal" : ""}">
+        ${showRain ? `<div class="ar-badge">${spot.rainText[state.lang]}</div>` : ""}
+        <div class="ar-item-cutout">${spot.emoji}</div>
+        <div class="ar-info">
+          <div class="ar-name">${spot.name[state.lang]}</div>
+          <div class="ar-meta">
+            <span class="ar-price">${spot.price}</span>
+            <span>· ${spot.dist}m</span>
+          </div>
+        </div>
+      </div>
+      <div class="ar-stem"></div>
+      <div class="ar-anchor-dot"></div>
+    `;
+    pin.onclick = (e) => {
+      e.stopPropagation();
+      state.visits++;
+      openSpotSheet(spot);
+    };
+    arLayer.appendChild(pin);
+  });
+
+  if (state.touring && nearestSpot) {
+    tourCaption.textContent = t().tourCaption(nearestSpot.name[state.lang], nearestSpot.item[state.lang], `${nearestSpot.dist}m`);
+  } else {
+    tourCaption.textContent = t().hint;
+  }
+}
+
+function openSpotSheet(spot) {
+  state.touring = false;
+  renderStaticText();
+  const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(spot.q)}`;
+  sheetContent.innerHTML = `
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div>
+        <h2 class="sheet-title">${spot.emoji} ${spot.name[state.lang]}</h2>
+        <p class="sheet-sub">${spot.dist}m · ${spot.desc[state.lang]}</p>
+      </div>
+      <button class="close-btn" id="closeSheetBtn">×</button>
+    </div>
+    ${state.rainy && spot.rainDeal ? `<div class="merchant-box" style="margin-top:10px;">🌧️ <strong>${t().rainBadge}：</strong> ${spot.rainText[state.lang]}</div>` : ""}
+    <div class="product-list">
+      ${spot.products.map(p => `
+        <div class="product-card">
+          <div class="product-emoji">${p.emoji}</div>
+          <div class="product-name">${p.name[state.lang]}</div>
+          <div class="product-price">${p.price}</div>
+        </div>
+      `).join("")}
+    </div>
+    <div class="sheet-actions">
+      <a class="action-btn map" href="${mapUrl}" target="_blank" rel="noopener">${t().openMap}</a>
+      <button class="action-btn point" id="usePointBtn">${t().usePoint}</button>
+    </div>
+  `;
+  sheetBackdrop.classList.add("open");
+  document.getElementById("closeSheetBtn").onclick = () => sheetBackdrop.classList.remove("open");
+  document.getElementById("usePointBtn").onclick = () => {
+    state.pointsUsed++;
+    const btn = document.getElementById("usePointBtn");
+    btn.textContent = "✅ " + t().pointDone;
+    btn.disabled = true;
+    btn.style.background = "#22c55e";
+    btn.style.color = "#fff";
+  };
+}
+
+function openMerchantSheet() {
+  state.touring = false;
+  renderStaticText();
+  sheetContent.innerHTML = `
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div>
+        <h2 class="sheet-title">${t().merchantTitle}</h2>
+        <p class="sheet-sub">${t().merchantSub}</p>
+      </div>
+      <button class="close-btn" id="closeSheetBtn">×</button>
+    </div>
+    <div class="sheet-actions" style="margin-top:14px;">
+      <button class="action-btn ${state.rainy ? "map" : "point"}" id="merchantRainBtn">
+        🌧️ ${t().merchantRainToggle}：${state.rainy ? t().on : t().off}
+      </button>
+    </div>
+    <div class="merchant-box">
+      <strong>📊 ${t().merchantHistory}</strong>
+      <div class="merchant-stat"><span>${t().visits}</span><strong>${state.visits}</strong></div>
+      <div class="merchant-stat"><span>${t().pointsUsed}</span><strong>${state.pointsUsed}</strong></div>
+      <div class="merchant-stat"><span>${t().feeEst}</span><strong>¥${(state.pointsUsed * 50).toLocaleString()}</strong></div>
+    </div>
+    <div class="sheet-actions" style="margin-top:12px;">
+      <button class="action-btn subtle" id="closeSheetBtn2">${t().close}</button>
+    </div>
+  `;
+  sheetBackdrop.classList.add("open");
+  document.getElementById("closeSheetBtn").onclick = () => sheetBackdrop.classList.remove("open");
+  document.getElementById("closeSheetBtn2").onclick = () => sheetBackdrop.classList.remove("open");
+  document.getElementById("merchantRainBtn").onclick = () => {
+    state.rainy = !state.rainy;
+    renderAll();
+    openMerchantSheet();
+  };
+}
+
+sheetBackdrop.onclick = (e) => {
+  if (e.target === sheetBackdrop) sheetBackdrop.classList.remove("open");
+};
+
+// Drag / Swipe to Pan
+let dragging = false, startX = 0, startHeading = 0;
+phoneFrame.addEventListener("pointerdown", (e) => {
+  if (e.target.closest("button, a, .ar-pin, .sheet")) return;
+  dragging = true;
+  state.touring = false;
+  startX = e.clientX;
+  startHeading = state.heading;
+  renderStaticText();
+});
+window.addEventListener("pointermove", (e) => {
+  if (!dragging) return;
+  const dx = e.clientX - startX;
+  state.heading = startHeading - dx * 0.45;
+  renderAR();
+});
+window.addEventListener("pointerup", () => dragging = false);
+
+// Controls
+document.querySelectorAll(".lang-btn").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll(".lang-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.lang = btn.dataset.lang;
+    renderAll();
+  };
+});
+
+document.getElementById("weatherToggle").onclick = () => {
+  state.rainy = !state.rainy;
+  renderAll();
+};
+
+document.getElementById("tourBtn").onclick = () => {
+  state.touring = !state.touring;
+  renderStaticText();
+};
+
+document.getElementById("merchantBtn").onclick = openMerchantSheet;
+
+document.getElementById("cameraBtn").onclick = async () => {
+  const video = document.getElementById("realCamera");
+  const street = document.getElementById("streetScene");
+  if (!state.liveCam) {
+    try {
+      // iOS Orientation Permission (optional)
+      if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+        try { await DeviceOrientationEvent.requestPermission(); } catch (_) {}
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+      state.stream = stream;
+      video.srcObject = stream;
+      video.style.display = "block";
+      street.style.opacity = "0";
+      state.liveCam = true;
+      window.addEventListener("deviceorientation", onDeviceOrientation);
+    } catch (err) {
+      alert("カメラを使えない環境のため、街デモモードのまま表示します（スマホの実機ブラウザで開くとカメラARになります）。");
+    }
+  } else {
+    if (state.stream) state.stream.getTracks().forEach(t => t.stop());
+    video.style.display = "none";
+    street.style.opacity = "1";
+    state.liveCam = false;
+    window.removeEventListener("deviceorientation", onDeviceOrientation);
+  }
+  renderStaticText();
+};
+
+function onDeviceOrientation(e) {
+  if (!state.liveCam) return;
+  if (typeof e.webkitCompassHeading === "number") {
+    state.heading = e.webkitCompassHeading;
+    renderAR();
+  } else if (typeof e.alpha === "number") {
+    state.heading = 360 - e.alpha;
+    renderAR();
+  }
+}
+
+function renderAll() {
+  renderStaticText();
+  renderCategories();
+  renderAR();
+}
+
+// Auto-tour animation loop
+function tick() {
+  if (state.touring) {
+    state.heading = (state.heading + 0.35) % 360;
+    renderAR();
+  }
+  requestAnimationFrame(tick);
+}
+
+renderAll();
+tick();
+</script>
+</body>
+</html>
