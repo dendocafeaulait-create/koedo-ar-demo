@@ -656,12 +656,14 @@ let state = {
   stream: null
 };
 
-// Initialize crisp real map (CartoDB Voyager — clean Google Maps-like look, zero API key!)
+// Initialize crisp Japanese map (GSI / 国土地理院 — fast, free, reliable in Japan!)
 const map = L.map("map", { zoomControl: false }).setView([35.9234, 139.4826], 16);
-L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-  attribution: "&copy; OpenStreetMap &copy; CARTO",
-  maxZoom: 20
+L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png", {
+  attribution: "&copy; 国土地理院",
+  maxZoom: 18
 }).addTo(map);
+setTimeout(() => map.invalidateSize(), 200);
+setTimeout(() => map.invalidateSize(), 800);
 
 let markers = [];
 function t() { return I18N[state.lang]; }
