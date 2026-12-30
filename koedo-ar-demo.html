@@ -656,11 +656,11 @@ let state = {
   stream: null
 };
 
-// Initialize crisp Japanese map (GSI / 国土地理院 — fast, free, reliable in Japan!)
+// Initialize crisp free street map (OpenStreetMap — clean, zero API key!)
 const map = L.map("map", { zoomControl: false }).setView([35.9234, 139.4826], 16);
-L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png", {
-  attribution: "&copy; 国土地理院",
-  maxZoom: 18
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  attribution: "&copy; OpenStreetMap",
+  maxZoom: 19
 }).addTo(map);
 setTimeout(() => map.invalidateSize(), 200);
 setTimeout(() => map.invalidateSize(), 800);
