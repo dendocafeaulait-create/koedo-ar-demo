@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>現地テスト版 v8 マップ＆AR店舗登録</title>
+<title>現地テスト版 v9 マップ＆AR店舗登録</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
@@ -78,8 +78,8 @@
   .map-pin-price { font-size: 11px; font-weight: 800; color: var(--accent); margin-left: 2px; }
 
   .map-bottom {
-    position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 500;
-    display: flex; gap: 8px; pointer-events: none;
+    position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 900;
+    display: flex; gap: 8px; pointer-events: none; transform: translateZ(0);
   }
   .map-bottom > * { pointer-events: auto; }
   .fab {
@@ -206,7 +206,7 @@
 
   /* Tabs ALWAYS on top */
   .tabs {
-    position: relative; z-index: 800;
+    position: relative; z-index: 1000; transform: translateZ(0);
     display: flex; background: #fff; border-top: 1px solid var(--line);
     padding: 6px 6px calc(8px + env(safe-area-inset-bottom)); gap: 4px;
   }
@@ -256,7 +256,7 @@
     <div id="map"></div>
     <div class="top-bar">
       <div style="display:flex;gap:5px;align-items:center;">
-        <span class="pill ver">v8</span>
+        <span class="pill ver">v9</span>
         <button class="pill" id="gpsPill">📍 現在地へ</button>
         <button class="pill" id="mapStyleBtn">🗺 標準</button>
       </div>
@@ -386,7 +386,7 @@
 </div>
 
 <script>
-const APP_VERSION = "v8 (2026-12-30 real FOV + smoothing + cutout + lock + log)";
+const APP_VERSION = "v9 (2026-12-30 fix AR freeze: zero innerHTML thrash + rAF)";
 const SHOP_KEY = "koedo_field_map_ar_v3"; // keep user's existing saved shops!
 const LOG_KEY = "koedo_field_ar_logs_v8";
 const SAMPLES = [
@@ -571,44 +571,27 @@ function renderMap() {
   }
 }
 
-// Realistic portrait camera projection using tan(delta) / tan(halfFov)
-function renderAR() {
+// Persistent AR pin DOM nodes (NEVER rebuild innerHTML at 60Hz — kills iOS touch freeze!)
+const arPinNodes = new Map();
+let arEdgesBuilt = false;
+let leftEdgeEl = null, rightEdgeEl = null;
+let arRafPending = false;
+let lastLeftTarget = null, lastRightTarget = null;
+
+function rebuildARNodes() {
   const layer = document.getElementById("arLayer");
   const edges = document.getElementById("edgeGuides");
   layer.innerHTML = "";
   edges.innerHTML = "";
-
-  const baseLat = state.userLat ?? map.getCenter().lat;
-  const baseLng = state.userLng ?? map.getCenter().lng;
-  const h = ((state.heading % 360) + 360) % 360;
-  document.getElementById("headingPill").textContent = `🧭 ${Math.round(h)}°`;
-  document.getElementById("fovLabel").textContent = `${state.fov}°`;
-  document.getElementById("arAccLabel").textContent = state.userAcc != null ? `GPS ±${Math.round(state.userAcc)}m` : "GPS 未取得";
-
-  const halfFov = state.fov / 2;
-  const tanHalf = Math.tan(halfFov * Math.PI / 180);
-  let leftHint = null, rightHint = null;
+  arPinNodes.clear();
 
   state.shops.forEach((s, i) => {
     if (s.lat == null || s.lng == null) return;
-    const b = bearingDeg(baseLat, baseLng, s.lat, s.lng);
-    const d = distM(baseLat, baseLng, s.lat, s.lng);
-    const delta = ((b - h + 180) % 360 + 360) % 360 - 180;
-
-    if (Math.abs(delta) > halfFov) {
-      if (delta < 0 && (!leftHint || Math.abs(delta) < Math.abs(leftHint.delta))) leftHint = { s, d, delta };
-      if (delta > 0 && (!rightHint || Math.abs(delta) < Math.abs(rightHint.delta))) rightHint = { s, d, delta };
-      return;
-    }
-
-    const xPct = 50 + (Math.tan(delta * Math.PI / 180) / tanHalf) * 50;
-    const yPct = 40 + (i % 3) * 9;
     const pin = document.createElement("div");
     pin.className = "ar-pin";
-    pin.style.left = `${xPct}%`;
+    pin.style.display = "none";
+    const yPct = 40 + (i % 3) * 9;
     pin.style.top = `${yPct}%`;
-    pin.style.zIndex = Math.round(100 - Math.abs(delta));
-
     const priceTxt = fmtPrice(s.price);
     const badge = (state.rainy && s.rainText) ? `<div class="ar-badge">${esc(s.rainText)}</div>` : "";
     if (s.photo && s.isCutout) {
@@ -617,7 +600,7 @@ function renderAR() {
         <div class="ar-card cutout-mode">
           ${badge}
           <div class="ar-name">${esc(s.name)}</div>
-          <div class="ar-meta"><span class="ar-price">${esc(priceTxt)}</span> · ${d}m</div>
+          <div class="ar-meta"><span class="ar-price">${esc(priceTxt)}</span> · <span class="ar-dist">0m</span></div>
         </div>`;
     } else {
       const thumb = s.photo ? `<img class="thumb" src="${s.photo}" alt="">` : `<div class="em">${s.emoji || "📍"}</div>`;
@@ -627,33 +610,118 @@ function renderAR() {
           ${thumb}
           <div>
             <div class="ar-name">${esc(s.name)}</div>
-            <div class="ar-meta"><span class="ar-price">${esc(priceTxt)}</span> · ${d}m</div>
+            <div class="ar-meta"><span class="ar-price">${esc(priceTxt)}</span> · <span class="ar-dist">0m</span></div>
           </div>
         </div>`;
     }
-    pin.onclick = () => { addLog(`AR_TAP ${s.name} ${d}m`); openSheet(s); };
+    const distEl = pin.querySelector(".ar-dist");
+    pin.onclick = () => {
+      const baseLat = state.userLat ?? map.getCenter().lat;
+      const baseLng = state.userLng ?? map.getCenter().lng;
+      const d = distM(baseLat, baseLng, s.lat, s.lng);
+      addLog(`AR_TAP ${s.name} ${d}m`);
+      openSheet(s);
+    };
     layer.appendChild(pin);
+    arPinNodes.set(s.id, { pin, distEl, shop: s });
   });
 
-  if (leftHint) {
-    const g = document.createElement("div");
-    g.className = "edge-guide left";
-    g.innerHTML = `← ${esc(leftHint.s.name)}<br><span style="color:#fbbf24">${leftHint.d}m</span>`;
-    g.onclick = () => { state.heading = bearingDeg(baseLat, baseLng, leftHint.s.lat, leftHint.s.lng); renderAR(); };
-    edges.appendChild(g);
+  leftEdgeEl = document.createElement("div");
+  leftEdgeEl.className = "edge-guide left";
+  leftEdgeEl.style.display = "none";
+  leftEdgeEl.onclick = () => {
+    if (!lastLeftTarget) return;
+    const baseLat = state.userLat ?? map.getCenter().lat;
+    const baseLng = state.userLng ?? map.getCenter().lng;
+    state.heading = bearingDeg(baseLat, baseLng, lastLeftTarget.s.lat, lastLeftTarget.s.lng);
+    const rad = state.heading * Math.PI / 180;
+    state.smoothSin = Math.sin(rad); state.smoothCos = Math.cos(rad);
+    scheduleAR();
+  };
+  edges.appendChild(leftEdgeEl);
+
+  rightEdgeEl = document.createElement("div");
+  rightEdgeEl.className = "edge-guide right";
+  rightEdgeEl.style.display = "none";
+  rightEdgeEl.onclick = () => {
+    if (!lastRightTarget) return;
+    const baseLat = state.userLat ?? map.getCenter().lat;
+    const baseLng = state.userLng ?? map.getCenter().lng;
+    state.heading = bearingDeg(baseLat, baseLng, lastRightTarget.s.lat, lastRightTarget.s.lng);
+    const rad = state.heading * Math.PI / 180;
+    state.smoothSin = Math.sin(rad); state.smoothCos = Math.cos(rad);
+    scheduleAR();
+  };
+  edges.appendChild(rightEdgeEl);
+  arEdgesBuilt = true;
+}
+
+function scheduleAR() {
+  if (arRafPending) return;
+  arRafPending = true;
+  requestAnimationFrame(() => {
+    arRafPending = false;
+    if (state.currentTab === "ar") renderARPositions();
+  });
+}
+
+function renderAR() {
+  rebuildARNodes();
+  renderARPositions();
+}
+
+function renderARPositions() {
+  if (!arEdgesBuilt) rebuildARNodes();
+  const baseLat = state.userLat ?? map.getCenter().lat;
+  const baseLng = state.userLng ?? map.getCenter().lng;
+  const h = ((state.heading % 360) + 360) % 360;
+
+  document.getElementById("headingPill").textContent = `🧭 ${Math.round(h)}°`;
+  document.getElementById("fovLabel").textContent = `${state.fov}°`;
+  document.getElementById("arAccLabel").textContent = state.userAcc != null ? `GPS ±${Math.round(state.userAcc)}m` : "GPS 未取得";
+
+  const halfFov = state.fov / 2;
+  const tanHalf = Math.tan(halfFov * Math.PI / 180);
+  let leftHint = null, rightHint = null;
+
+  arPinNodes.forEach(({ pin, distEl, shop: s }) => {
+    const b = bearingDeg(baseLat, baseLng, s.lat, s.lng);
+    const d = distM(baseLat, baseLng, s.lat, s.lng);
+    const delta = ((b - h + 180) % 360 + 360) % 360 - 180;
+
+    if (Math.abs(delta) > halfFov) {
+      pin.style.display = "none";
+      if (delta < 0 && (!leftHint || Math.abs(delta) < Math.abs(leftHint.delta))) leftHint = { s, d, delta };
+      if (delta > 0 && (!rightHint || Math.abs(delta) < Math.abs(rightHint.delta))) rightHint = { s, d, delta };
+      return;
+    }
+
+    const xPct = 50 + (Math.tan(delta * Math.PI / 180) / tanHalf) * 50;
+    pin.style.display = "block";
+    pin.style.left = `${xPct}%`;
+    pin.style.zIndex = Math.round(100 - Math.abs(delta));
+    if (distEl) distEl.textContent = `${d}m`;
+  });
+
+  lastLeftTarget = leftHint;
+  lastRightTarget = rightHint;
+  if (leftHint && leftEdgeEl) {
+    leftEdgeEl.style.display = "block";
+    leftEdgeEl.innerHTML = `← ${esc(leftHint.s.name)}<br><span style="color:#fbbf24">${leftHint.d}m</span>`;
+  } else if (leftEdgeEl) {
+    leftEdgeEl.style.display = "none";
   }
-  if (rightHint) {
-    const g = document.createElement("div");
-    g.className = "edge-guide right";
-    g.innerHTML = `${esc(rightHint.s.name)} →<br><span style="color:#fbbf24">${rightHint.d}m</span>`;
-    g.onclick = () => { state.heading = bearingDeg(baseLat, baseLng, rightHint.s.lat, rightHint.s.lng); renderAR(); };
-    edges.appendChild(g);
+  if (rightHint && rightEdgeEl) {
+    rightEdgeEl.style.display = "block";
+    rightEdgeEl.innerHTML = `${esc(rightHint.s.name)} →<br><span style="color:#fbbf24">${rightHint.d}m</span>`;
+  } else if (rightEdgeEl) {
+    rightEdgeEl.style.display = "none";
   }
 }
 
 document.getElementById("fovSlider").addEventListener("input", e => {
   state.fov = Number(e.target.value);
-  renderAR();
+  scheduleAR();
 });
 
 function openSheet(s) {
@@ -855,7 +923,7 @@ function onGpsPos(pos) {
     addLog(`GPS ${state.userLat.toFixed(6)},${state.userLng.toFixed(6)} ±${Math.round(state.userAcc)}m (+${moved}m)`);
   }
   if (state.currentTab === "map") renderMap();
-  if (state.currentTab === "ar") renderAR();
+  if (state.currentTab === "ar") scheduleAR();
 }
 function onGpsErr(err) {
   state.gpsError = `ERR(${err.code}): ${err.message}`;
@@ -1029,7 +1097,7 @@ function onOrient(e) {
 
   const now = Date.now();
   if (state.currentTab === "ar") {
-    renderAR();
+    scheduleAR();
     if (now - state.lastLogHeadingAt > 2000 && (state.lastLoggedHeading == null || Math.abs(state.heading - state.lastLoggedHeading) > 15)) {
       state.lastLogHeadingAt = now;
       state.lastLoggedHeading = state.heading;
@@ -1086,7 +1154,7 @@ window.addEventListener("pointermove", e => {
   state.heading = sh - (e.clientX - sx) * 0.45;
   const rad = state.heading * Math.PI / 180;
   state.smoothSin = Math.sin(rad); state.smoothCos = Math.cos(rad);
-  renderAR();
+  scheduleAR();
 });
 window.addEventListener("pointerup", () => { drag = false; });
 window.addEventListener("pointercancel", () => { drag = false; });
