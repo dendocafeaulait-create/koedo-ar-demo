@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小江戸川越 AR観光マップ（デモ＆現地テスト）</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: #141210;
+    color: #fffaf2;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .wrap {
+    width: 100%;
+    max-width: 440px;
+  }
+  h1 {
+    font-size: 24px;
+    margin: 0 0 8px;
+    line-height: 1.3;
+  }
+  p.lead {
+    margin: 0 0 22px;
+    font-size: 13px;
+    color: #cfc4b6;
+    line-height: 1.6;
+  }
+  .card {
+    display: block;
+    text-decoration: none;
+    color: inherit;
+    background: #1f1b18;
+    border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 18px;
+    padding: 18px;
+    margin-bottom: 14px;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+  }
+  .card:active { transform: scale(0.98); }
+  .card.primary { border-color: #e05a2b; }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 3px 9px;
+    border-radius: 999px;
+    margin-bottom: 8px;
+    background: rgba(224,90,43,0.22);
+    color: #ffad8e;
+  }
+  .badge.blue {
+    background: rgba(56,189,248,0.2);
+    color: #7dd3fc;
+  }
+  .title { font-size: 17px; font-weight: 800; margin: 0 0 6px; }
+  .desc { font-size: 12px; color: #cfc4b6; margin: 0; line-height: 1.5; }
+  .note {
+    margin-top: 18px;
+    font-size: 11px;
+    color: #a89f93;
+    line-height: 1.5;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>小江戸川越 AR観光マップ</h1>
+    <p class="lead">API不要・完全無料で動くWebARプロトタイプです。用途に合わせて選んでください。</p>
+
+    <a class="card primary" href="./field-test-ar.html">
+      <span class="badge">外でスマホ実機テスト</span>
+      <div class="title">📍 現地テスト版（3店舗登録→AR表示）</div>
+      <p class="desc">その場で商品写真を撮り、GPS位置を登録。少し離れた所からカメラを向けて、方向と実測距離つきで浮かぶか試せます。</p>
+    </a>
+
+    <a class="card" href="./koedo-ar-demo.html">
+      <span class="badge blue">観光協会・プレゼン用</span>
+      <div class="title">🎥 小江戸デモ（自動ツアー・多言語・雨の日割）</div>
+      <p class="desc">蔵造りの街並みを自動でパンして紹介。日本語/英語/中国語/韓国語の即切替、雨の日キャンペーン、店舗管理画面も体験できます。</p>
+    </a>
+
+    <div class="note">
+      ※ 現地テストのデータはお使いのスマホ内（localStorage）にのみ保存されます。
+    </div>
+  </div>
+</body>
+</html>
