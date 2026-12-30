@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>現地テスト版 v3 マップ＆AR店舗登録</title>
+<title>現地テスト版 v5 マップ＆AR店舗登録</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
@@ -33,7 +33,7 @@
   .view.active { display: flex; flex-direction: column; }
 
   /* Map */
-  #map { flex: 1; width: 100%; background: #e5e7eb; }
+  #map { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 320px; background: #e5e7eb; }
   .leaflet-control-zoom { display: none !important; }
   .leaflet-control-attribution { font-size: 9px !important; opacity: 0.7; }
 
@@ -192,8 +192,9 @@
     <div id="map"></div>
     <div class="top-bar">
       <div style="display:flex;gap:5px;align-items:center;">
-        <span class="pill ver">v3</span>
+        <span class="pill ver">v5</span>
         <button class="pill" id="gpsPill">📍 現在地へ</button>
+        <button class="pill" id="mapStyleBtn">🗺 地図切替</button>
       </div>
       <div style="display:flex;gap:5px;">
         <button class="pill" id="rainBtn">☀️ 晴れ</button>
@@ -296,7 +297,7 @@
 </div>
 
 <script>
-const APP_VERSION = "v3 (2026-12-30 real-map + edit + diagnostics)";
+const APP_VERSION = "v5 (2026-12-30 GSI/OSM/Photo tiles + fix blank map)";
 const KEY = "koedo_field_map_ar_v3";
 const SAMPLES = [
   { id: "s1", name: "時の鐘（サンプル）", item: "撮影スポット", price: "FREE", cat: "その他", rainText: "", lat: 35.9234, lng: 139.4832, emoji: "🔔", photo: "" },
@@ -313,6 +314,9 @@ let state = {
   gpsError: "未取得",
   camStatus: "未起動",
   compassStatus: "未受信",
+  tileLoaded: 0,
+  tileErrors: 0,
+  mapStyle: 0,
   heading: 30,
   editingId: null,
   pickMode: false,
@@ -350,9 +354,30 @@ function bearingDeg(a1, o1, a2, o2) {
 function esc(s) { return String(s||"").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
 
 const map = L.map("map", { zoomControl: false }).setView([35.9234, 139.4826], 16);
-L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-  attribution: "&copy; OpenStreetMap &copy; CARTO", maxZoom: 20
-}).addTo(map);
+
+const TILE_LAYERS = [
+  { name: "地理院", url: "https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png", attr: "&copy; 国土地理院" },
+  { name: "OSM", url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", attr: "&copy; OpenStreetMap" },
+  { name: "航空写真", url: "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg", attr: "&copy; 国土地理院" }
+];
+let currentTile = null;
+function setMapStyle(idx) {
+  state.mapStyle = idx % TILE_LAYERS.length;
+  const cfg = TILE_LAYERS[state.mapStyle];
+  if (currentTile) map.removeLayer(currentTile);
+  state.tileLoaded = 0;
+  state.tileErrors = 0;
+  currentTile = L.tileLayer(cfg.url, { attribution: cfg.attr, maxZoom: 18, maxNativeZoom: 18 }).addTo(map);
+  currentTile.on("tileload", () => { state.tileLoaded++; });
+  currentTile.on("tileerror", () => { state.tileErrors++; });
+  const btn = document.getElementById("mapStyleBtn");
+  if (btn) btn.textContent = "🗺 " + cfg.name;
+}
+setMapStyle(0);
+document.getElementById("mapStyleBtn").onclick = () => setMapStyle(state.mapStyle + 1);
+setTimeout(() => map.invalidateSize(), 200);
+setTimeout(() => map.invalidateSize(), 800);
+window.addEventListener("resize", () => map.invalidateSize());
 
 // Tap map to pick location when pickMode is active
 map.on("click", (e) => {
@@ -476,6 +501,7 @@ function openDiag() {
     `URL: ${location.href}`,
     `GPS: ${state.userLat != null ? `${state.userLat.toFixed(6)}, ${state.userLng.toFixed(6)} (±${Math.round(state.userAcc || 0)}m)` : state.gpsError}`,
     `MapCenter: ${c.lat.toFixed(6)}, ${c.lng.toFixed(6)} (zoom ${map.getZoom()})`,
+    `MapTiles(${TILE_LAYERS[state.mapStyle].name}): ok=${state.tileLoaded}, err=${state.tileErrors}, leaflet=${typeof L !== "undefined"}`,
     `Compass: ${Math.round(((state.heading % 360) + 360) % 360)}° (${state.compassStatus})`,
     `Camera: ${state.camStatus}`,
     `Shops(${state.shops.length}): ${state.shops.map(s => `${s.name}[${s.lat?.toFixed(4)},${s.lng?.toFixed(4)}]`).join(", ")}`,
