@@ -3,122 +3,86 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>現地テスト版 マップ＆AR店舗登録</title>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<title>現地テスト版 v3 マップ＆AR店舗登録</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
   :root {
     --bg: #f6f4f0;
-    --surface: rgba(255, 255, 255, 0.95);
+    --surface: rgba(255, 255, 255, 0.96);
     --ink: #18181b;
     --muted: #64748b;
     --accent: #d9480f;
     --blue: #0284c7;
     --green: #16a34a;
     --line: rgba(15, 23, 42, 0.12);
-    --shadow: 0 10px 30px rgba(15, 23, 42, 0.16);
+    --shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
-    margin: 0;
-    height: 100%;
-    background: #111318;
+    margin: 0; height: 100%; background: #111318;
     font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
-    display: flex;
-    justify-content: center;
+    display: flex; justify-content: center;
   }
   .app {
-    position: relative;
-    width: 100vw;
-    height: 100dvh;
-    max-width: 460px;
-    background: var(--bg);
-    color: var(--ink);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
+    position: relative; width: 100vw; height: 100dvh; max-width: 460px;
+    background: var(--bg); color: var(--ink); display: flex; flex-direction: column; overflow: hidden;
   }
-  .view {
-    position: relative;
-    flex: 1;
-    overflow: hidden;
-    display: none;
-  }
+  .view { position: relative; flex: 1; overflow: hidden; display: none; }
   .view.active { display: flex; flex-direction: column; }
 
-  /* Map View */
+  /* Map */
   #map { flex: 1; width: 100%; background: #e5e7eb; }
   .leaflet-control-zoom { display: none !important; }
   .leaflet-control-attribution { font-size: 9px !important; opacity: 0.7; }
 
-  .map-top {
-    position: absolute;
-    top: 12px; left: 12px; right: 12px;
-    z-index: 500;
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    pointer-events: none;
+  .top-bar {
+    position: absolute; top: 10px; left: 10px; right: 10px; z-index: 500;
+    display: flex; justify-content: space-between; align-items: center; gap: 6px; pointer-events: none;
   }
+  .top-bar > * { pointer-events: auto; }
   .pill {
-    pointer-events: auto;
-    border: 1px solid var(--line);
-    background: var(--surface);
-    color: var(--ink);
-    border-radius: 999px;
-    padding: 7px 12px;
-    font-size: 11px;
-    font-weight: 800;
-    box-shadow: var(--shadow);
-    cursor: pointer;
-    backdrop-filter: blur(10px);
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+    border-radius: 999px; padding: 6px 10px; font-size: 11px; font-weight: 800;
+    box-shadow: var(--shadow); cursor: pointer; backdrop-filter: blur(10px);
+    white-space: nowrap;
   }
-  .pill.ok { color: var(--green); border-color: rgba(22, 163, 74, 0.35); }
+  .pill.ok { color: var(--green); border-color: rgba(22, 163, 74, 0.4); }
   .pill.rainy { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .pill.ver { background: #18181b; color: #fff; font-size: 10px; padding: 5px 8px; }
+
+  .pick-banner {
+    position: absolute; top: 52px; left: 12px; right: 12px; z-index: 500;
+    background: #1d4ed8; color: #fff; font-size: 12px; font-weight: 800;
+    padding: 9px 12px; border-radius: 12px; box-shadow: var(--shadow);
+    display: none; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  .pick-banner.show { display: flex; }
 
   .map-pin {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    background: #fff;
-    border: 2px solid #fff;
-    border-radius: 999px;
-    padding: 3px 9px 3px 4px;
-    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
-    font-size: 11px;
-    font-weight: 800;
-    white-space: nowrap;
-    transform: translate(-50%, -50%);
+    display: flex; align-items: center; gap: 5px;
+    background: #fff; border: 2px solid #fff; border-radius: 999px;
+    padding: 3px 9px 3px 4px; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
+    font-size: 11px; font-weight: 800; white-space: nowrap; transform: translate(-50%, -50%);
   }
   .map-pin img, .map-pin .em {
-    width: 26px; height: 26px;
-    border-radius: 50%;
-    object-fit: cover;
-    background: #f1f5f9;
-    display: inline-flex; align-items: center; justify-content: center; font-size: 14px;
+    width: 26px; height: 26px; border-radius: 50%; object-fit: cover;
+    background: #f1f5f9; display: inline-flex; align-items: center; justify-content: center; font-size: 14px;
   }
 
   .map-bottom {
-    position: absolute;
-    left: 12px; right: 12px; bottom: 12px;
-    z-index: 500;
-    display: flex;
-    gap: 8px;
+    position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 500;
+    display: flex; gap: 8px;
   }
   .fab {
-    flex: 1;
-    border: none;
-    border-radius: 14px;
-    padding: 12px;
-    font-size: 13px;
-    font-weight: 800;
-    cursor: pointer;
-    box-shadow: var(--shadow);
+    flex: 1; border: none; border-radius: 14px; padding: 12px;
+    font-size: 13px; font-weight: 800; cursor: pointer; box-shadow: var(--shadow);
   }
   .fab.dark { background: var(--ink); color: #fff; }
   .fab.accent { background: var(--accent); color: #fff; }
 
-  /* AR View */
+  /* AR */
   #camVideo {
     position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; z-index: 1;
   }
@@ -130,10 +94,10 @@
   .ar-pin { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; cursor: pointer; }
   .ar-card {
     display: flex; align-items: center; gap: 8px;
-    background: rgba(15, 23, 42, 0.86); color: #fff;
-    border: 1px solid rgba(255,255,255,0.22);
+    background: rgba(15, 23, 42, 0.88); color: #fff;
+    border: 1px solid rgba(255,255,255,0.24);
     border-radius: 16px; padding: 8px 11px 8px 8px;
-    min-width: 150px; backdrop-filter: blur(12px);
+    min-width: 152px; backdrop-filter: blur(12px);
     box-shadow: 0 10px 26px rgba(0,0,0,0.45);
   }
   .ar-card img, .ar-card .em {
@@ -142,14 +106,14 @@
   }
   .ar-hint {
     position: absolute; bottom: 68px; left: 12px; right: 12px; z-index: 10;
-    background: rgba(15, 23, 42, 0.72); color: #fff; font-size: 11px;
+    background: rgba(15, 23, 42, 0.78); color: #fff; font-size: 11px;
     padding: 7px 10px; border-radius: 10px; text-align: center; pointer-events: none;
   }
 
-  /* Forms & List */
-  .scroll { flex: 1; overflow-y: auto; padding: 16px 14px 24px; background: var(--bg); }
-  h1 { margin: 0 0 4px; font-size: 20px; font-weight: 800; }
-  .sub { margin: 0 0 14px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+  /* Form / List */
+  .scroll { flex: 1; overflow-y: auto; padding: 14px 14px 24px; background: var(--bg); }
+  h1 { margin: 0 0 4px; font-size: 19px; font-weight: 800; }
+  .sub { margin: 0 0 12px; font-size: 12px; color: var(--muted); line-height: 1.5; }
   .card-form {
     background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 14px;
     box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
@@ -157,28 +121,34 @@
   .field { margin-bottom: 12px; }
   .field label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
   .field input, .field select {
-    width: 100%; padding: 11px 12px; border-radius: 12px;
+    width: 100%; padding: 10px 12px; border-radius: 12px;
     border: 1px solid var(--line); background: #f8fafc; font-size: 14px; color: var(--ink);
   }
   .photo-row { display: flex; gap: 10px; align-items: center; }
   .photo-prev {
-    width: 68px; height: 68px; border-radius: 14px; background: #f1f5f9;
+    width: 64px; height: 64px; border-radius: 14px; background: #f1f5f9;
     display: flex; align-items: center; justify-content: center; font-size: 26px; overflow: hidden; flex-shrink: 0;
   }
   .gps-box {
     margin-top: 6px; padding: 8px 10px; border-radius: 10px;
-    background: #f0f9ff; border: 1px solid #bae6fd; font-size: 11px; color: #0369a1;
+    background: #f0f9ff; border: 1px solid #bae6fd; font-size: 11px; color: #0369a1; line-height: 1.4;
   }
   .list-card {
     display: flex; gap: 10px; align-items: center;
     background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 10px; margin-bottom: 10px;
   }
   .list-card img, .list-card .em {
-    width: 54px; height: 54px; border-radius: 12px; object-fit: cover;
+    width: 52px; height: 52px; border-radius: 12px; object-fit: cover;
     background: #f1f5f9; display: flex; align-items: center; justify-content: center; font-size: 24px; flex-shrink: 0;
   }
+  .mini-btns { display: flex; gap: 5px; }
+  .mini-btn {
+    border: 1px solid var(--line); background: #f8fafc; color: var(--ink);
+    border-radius: 9px; padding: 6px 8px; font-size: 11px; font-weight: 800; cursor: pointer;
+  }
+  .mini-btn.del { color: #dc2626; background: #fef2f2; border-color: #fecaca; }
 
-  /* Bottom Tabs */
+  /* Tabs */
   .tabs {
     display: flex; background: #fff; border-top: 1px solid var(--line);
     padding: 6px 6px calc(8px + env(safe-area-inset-bottom)); gap: 4px; z-index: 20;
@@ -196,32 +166,47 @@
   }
   .backdrop.open { display: flex; }
   .sheet {
-    width: 100%; max-height: 82%; overflow-y: auto;
+    width: 100%; max-height: 84%; overflow-y: auto;
     background: #fff; border-radius: 24px 24px 0 0; padding: 14px 16px 24px;
   }
-  .sheet img { width: 100%; max-height: 200px; object-fit: cover; border-radius: 14px; margin: 10px 0; }
+  .sheet img { width: 100%; max-height: 190px; object-fit: cover; border-radius: 14px; margin: 10px 0; }
   .cta {
-    display: block; width: 100%; border: none; border-radius: 12px; padding: 13px;
+    display: block; width: 100%; border: none; border-radius: 12px; padding: 12px;
     font-size: 13px; font-weight: 800; text-align: center; text-decoration: none; margin-top: 8px; cursor: pointer;
   }
   .cta.gmap { background: #1a73e8; color: #fff; }
   .cta.pt { background: #f59e0b; color: #18181b; }
+  .cta.edit { background: #0f172a; color: #fff; }
   .cta.sub { background: #f1f5f9; color: var(--ink); }
+  .diag-pre {
+    background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 12px;
+    font-size: 11px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; margin: 10px 0;
+  }
 </style>
 </head>
 <body>
 <div class="app">
 
-  <!-- 1. Real Map View -->
+  <!-- 1. Map View -->
   <section class="view active" id="view-map">
     <div id="map"></div>
-    <div class="map-top">
-      <button class="pill" id="gpsPill">📍 現在地へ</button>
-      <button class="pill" id="rainBtn">☀️ 晴れ</button>
+    <div class="top-bar">
+      <div style="display:flex;gap:5px;align-items:center;">
+        <span class="pill ver">v3</span>
+        <button class="pill" id="gpsPill">📍 現在地へ</button>
+      </div>
+      <div style="display:flex;gap:5px;">
+        <button class="pill" id="rainBtn">☀️ 晴れ</button>
+        <button class="pill" id="diagBtn">🐞 状態</button>
+      </div>
+    </div>
+    <div class="pick-banner" id="pickBanner">
+      <span id="pickText">地図をタップして場所を選んでください</span>
+      <button class="pill" id="cancelPickBtn" style="padding:4px 8px;">中止</button>
     </div>
     <div class="map-bottom">
-      <button class="fab dark" id="toArBtn">📷 カメラARで見る</button>
-      <button class="fab accent" id="toAddBtn">➕ この場所を登録</button>
+      <button class="fab dark" id="toArBtn">📷 カメラAR</button>
+      <button class="fab accent" id="toAddBtn">➕ お店登録</button>
     </div>
   </section>
 
@@ -229,25 +214,28 @@
   <section class="view" id="view-ar">
     <div class="ar-bg" id="arBg"></div>
     <video id="camVideo" playsinline muted autoplay></video>
-    <div class="map-top">
+    <div class="top-bar">
       <span class="pill" id="headingPill">🧭 0°</span>
-      <button class="pill" id="camStartBtn">📷 カメラ起動</button>
+      <div style="display:flex;gap:5px;">
+        <button class="pill" id="camStartBtn">📷 カメラ起動</button>
+        <button class="pill" id="diagBtn2">🐞 状態</button>
+      </div>
     </div>
     <div class="ar-layer" id="arLayer"></div>
-    <div class="ar-hint">登録したお店が方向と距離つきで浮かびます（左右スワイプでも確認可）</div>
+    <div class="ar-hint" id="arHint">お店が方向・距離つきで浮かびます（左右スワイプでも確認可）</div>
     <div class="map-bottom">
       <button class="fab dark" id="backMapBtn">🗺 地図に戻る</button>
     </div>
   </section>
 
-  <!-- 3. Register View -->
+  <!-- 3. Add / Edit View -->
   <section class="view" id="view-add">
     <div class="scroll">
-      <h1>お店を現地登録</h1>
-      <p class="sub">写真＋GPSをその場で保存。登録後、少し離れて「地図」や「カメラAR」から確認できます（データはこのスマホ内にのみ保存）。</p>
+      <h1 id="formHeading">➕ お店を登録</h1>
+      <p class="sub">場所の指定は「今のGPS」か「地図をタップして移動」のどちらでもできます！</p>
       <div class="card-form">
         <div class="field">
-          <label>商品写真（カメラ撮影 or 選択）</label>
+          <label>商品写真（撮影 or 画像選択）</label>
           <div class="photo-row">
             <div class="photo-prev" id="photoPrev">📷</div>
             <input type="file" id="photoInput" accept="image/*" capture="environment" style="font-size:12px;">
@@ -271,11 +259,15 @@
           <div style="flex:1"><label>雨の日割（任意）</label><input id="inRain" placeholder="¥50引き"></div>
         </div>
         <div class="field">
-          <label>位置情報（GPS）</label>
-          <button type="button" class="cta sub" id="formGpsBtn" style="margin-top:0;">📍 今のGPS位置をセット</button>
-          <div class="gps-box" id="formGpsText">未取得（ボタンで現在地を取得。地図の中心座標も自動で使えます）</div>
+          <label>お店の場所（GPS または 地図タップ）</label>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="cta sub" id="formGpsBtn" style="margin-top:0;flex:1;">📍 今のGPS</button>
+            <button type="button" class="cta sub" id="formPickMapBtn" style="margin-top:0;flex:1;">🗺 地図で選ぶ</button>
+          </div>
+          <div class="gps-box" id="formGpsText">未設定（今のGPS or 地図タップで決められます）</div>
         </div>
-        <button type="button" class="cta" id="saveBtn" style="background:var(--accent);color:#fff;">✅ 登録して地図＆ARに出す</button>
+        <button type="button" class="cta" id="saveBtn" style="background:var(--accent);color:#fff;">✅ 保存して地図＆ARに出す</button>
+        <button type="button" class="cta sub" id="cancelEditBtn" style="display:none;">編集をやめる</button>
       </div>
     </div>
   </section>
@@ -283,8 +275,8 @@
   <!-- 4. List View -->
   <section class="view" id="view-list">
     <div class="scroll">
-      <h1>登録済みのお店</h1>
-      <p class="sub">3店舗くらい登録して、離れて歩いてみてください。</p>
+      <h1>📋 登録済みのお店</h1>
+      <p class="sub">「編集」から名前・値段・場所（地図タップで移動）をいつでも変えられます。</p>
       <div id="shopList"></div>
       <button class="cta sub" id="resetSamples">🔄 サンプル3店舗を入れ直す</button>
       <button class="cta sub" id="clearAll" style="color:#dc2626;">🗑 すべて削除する</button>
@@ -294,7 +286,7 @@
   <nav class="tabs">
     <button class="tab active" data-tab="map">🗺 地図</button>
     <button class="tab" data-tab="ar">📷 AR</button>
-    <button class="tab" data-tab="add">➕ 現地登録</button>
+    <button class="tab" data-tab="add">➕ 登録</button>
     <button class="tab" data-tab="list">📋 一覧</button>
   </nav>
 
@@ -304,7 +296,8 @@
 </div>
 
 <script>
-const KEY = "koedo_field_map_ar_v2";
+const APP_VERSION = "v3 (2026-12-30 real-map + edit + diagnostics)";
+const KEY = "koedo_field_map_ar_v3";
 const SAMPLES = [
   { id: "s1", name: "時の鐘（サンプル）", item: "撮影スポット", price: "FREE", cat: "その他", rainText: "", lat: 35.9234, lng: 139.4832, emoji: "🔔", photo: "" },
   { id: "s2", name: "蔵の団子屋（サンプル）", item: "焼きだんご", price: "¥150", cat: "食べ歩き", rainText: "¥50引き", lat: 35.9228, lng: 139.4826, emoji: "🍡", photo: "" },
@@ -316,7 +309,13 @@ let state = {
   rainy: false,
   userLat: null,
   userLng: null,
+  userAcc: null,
+  gpsError: "未取得",
+  camStatus: "未起動",
+  compassStatus: "未受信",
   heading: 30,
+  editingId: null,
+  pickMode: false,
   formLat: null,
   formLng: null,
   formPhoto: "",
@@ -348,15 +347,26 @@ function bearingDeg(a1, o1, a2, o2) {
   const x = Math.cos(r(a1)) * Math.sin(r(a2)) - Math.sin(r(a1)) * Math.cos(r(a2)) * Math.cos(r(o2 - o1));
   return (dg(Math.atan2(y, x)) + 360) % 360;
 }
+function esc(s) { return String(s||"").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
 
 const map = L.map("map", { zoomControl: false }).setView([35.9234, 139.4826], 16);
 L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
   attribution: "&copy; OpenStreetMap &copy; CARTO", maxZoom: 20
 }).addTo(map);
 
-let markers = [], userDot = null;
+// Tap map to pick location when pickMode is active
+map.on("click", (e) => {
+  if (!state.pickMode) return;
+  state.formLat = e.latlng.lat;
+  state.formLng = e.latlng.lng;
+  state.pickMode = false;
+  document.getElementById("pickBanner").classList.remove("show");
+  document.getElementById("formGpsText").textContent =
+    `✅ 地図で指定：${state.formLat.toFixed(6)}, ${state.formLng.toFixed(6)}`;
+  switchTab("add");
+});
 
-function esc(s) { return String(s||"").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
+let markers = [], userDot = null;
 
 function switchTab(name) {
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
@@ -365,9 +375,12 @@ function switchTab(name) {
   if (name === "ar") renderAR();
   if (name === "list") renderList();
 }
-document.querySelectorAll(".tab").forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
+  if (b.dataset.tab === "add" && !state.editingId && !state.pickMode) resetForm();
+  switchTab(b.dataset.tab);
+});
 document.getElementById("toArBtn").onclick = () => switchTab("ar");
-document.getElementById("toAddBtn").onclick = () => switchTab("add");
+document.getElementById("toAddBtn").onclick = () => { resetForm(); switchTab("add"); };
 document.getElementById("backMapBtn").onclick = () => switchTab("map");
 
 function renderMap() {
@@ -376,15 +389,18 @@ function renderMap() {
   state.shops.forEach(s => {
     if (s.lat == null || s.lng == null) return;
     const thumb = s.photo ? `<img src="${s.photo}" alt="">` : `<span class="em">${s.emoji || "📍"}</span>`;
-    const priceText = (state.rainy && s.rainText) ? s.rainText : (s.price || s.name);
-    const html = `<div class="map-pin">${thumb}<span>${esc(priceText)}</span></div>`;
-    const m = L.marker([s.lat, s.lng], { icon: L.divIcon({ className: "", html, iconSize: [0,0] }) }).addTo(map);
-    m.on("click", () => openSheet(s));
+    const label = (state.rainy && s.rainText) ? s.rainText : (s.price || s.name);
+    const m = L.marker([s.lat, s.lng], {
+      icon: L.divIcon({ className: "", html: `<div class="map-pin">${thumb}<span>${esc(label)}</span></div>`, iconSize: [0,0] })
+    }).addTo(map);
+    m.on("click", () => { if (!state.pickMode) openSheet(s); });
     markers.push(m);
   });
   if (state.userLat != null) {
     if (userDot) map.removeLayer(userDot);
-    userDot = L.circleMarker([state.userLat, state.userLng], { radius: 8, color: "#fff", weight: 3, fillColor: "#2563eb", fillOpacity: 1 }).addTo(map);
+    userDot = L.circleMarker([state.userLat, state.userLng], {
+      radius: 8, color: "#fff", weight: 3, fillColor: "#2563eb", fillOpacity: 1
+    }).addTo(map);
   }
 }
 
@@ -401,8 +417,8 @@ function renderAR() {
     const b = bearingDeg(baseLat, baseLng, s.lat, s.lng);
     const d = distM(baseLat, baseLng, s.lat, s.lng);
     const delta = ((b - h + 180) % 360 + 360) % 360 - 180;
-    if (Math.abs(delta) > 60) return;
-    const xPct = 50 + (delta / 50) * 44;
+    if (Math.abs(delta) > 65) return;
+    const xPct = 50 + (delta / 52) * 44;
     const yPct = 36 + (i % 3) * 11;
     const thumb = s.photo ? `<img src="${s.photo}" alt="">` : `<div class="em">${s.emoji || "📍"}</div>`;
     const pin = document.createElement("div");
@@ -429,18 +445,20 @@ function openSheet(s) {
   const gmapUrl = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}&travelmode=walking`;
   document.getElementById("sheet").innerHTML = `
     <h2 style="margin:0;font-size:19px;">${esc(s.name)}</h2>
-    <p style="margin:4px 0 0;font-size:12px;color:#64748b;">${esc(s.cat)} · ${d}m</p>
+    <p style="margin:4px 0 0;font-size:12px;color:#64748b;">${esc(s.cat)} · ${d}m · (${s.lat.toFixed(5)}, ${s.lng.toFixed(5)})</p>
     ${s.photo ? `<img src="${s.photo}" alt="">` : ""}
     <div style="background:#f8fafc;border-radius:12px;padding:10px 12px;margin-top:8px;">
       <strong>${esc(s.item)}</strong> <span style="color:#d9480f;font-weight:900;margin-left:6px;">${esc(s.price)}</span>
       ${state.rainy && s.rainText ? `<div style="color:#0284c7;font-size:12px;font-weight:800;margin-top:4px;">🌧 雨の日割：${esc(s.rainText)}</div>` : ""}
     </div>
     <a class="cta gmap" href="${gmapUrl}" target="_blank" rel="noopener">🗺 Googleマップで徒歩ルートを開く（無料）</a>
+    <button class="cta edit" id="editFromSheet">✏️ 場所・名前・値段を編集する</button>
     <button class="cta pt" id="ptBtn">🎟 共通ポイントを使う（+10pt）</button>
     <button class="cta sub" id="closeBtn">閉じる</button>
   `;
   document.getElementById("backdrop").classList.add("open");
-  document.getElementById("closeBtn").onclick = () => document.getElementById("backdrop").classList.remove("open");
+  document.getElementById("closeBtn").onclick = closeSheet;
+  document.getElementById("editFromSheet").onclick = () => { closeSheet(); startEdit(s.id); };
   document.getElementById("ptBtn").onclick = () => {
     state.points += 10;
     const b = document.getElementById("ptBtn");
@@ -448,7 +466,92 @@ function openSheet(s) {
     b.style.background = "#16a34a"; b.style.color = "#fff"; b.disabled = true;
   };
 }
-document.getElementById("backdrop").onclick = e => { if (e.target.id === "backdrop") e.target.classList.remove("open"); };
+
+function openDiag() {
+  const c = map.getCenter();
+  const report = [
+    `【小江戸AR 状態レポート】`,
+    `Version: ${APP_VERSION}`,
+    `Time: ${new Date().toLocaleString("ja-JP")}`,
+    `URL: ${location.href}`,
+    `GPS: ${state.userLat != null ? `${state.userLat.toFixed(6)}, ${state.userLng.toFixed(6)} (±${Math.round(state.userAcc || 0)}m)` : state.gpsError}`,
+    `MapCenter: ${c.lat.toFixed(6)}, ${c.lng.toFixed(6)} (zoom ${map.getZoom()})`,
+    `Compass: ${Math.round(((state.heading % 360) + 360) % 360)}° (${state.compassStatus})`,
+    `Camera: ${state.camStatus}`,
+    `Shops(${state.shops.length}): ${state.shops.map(s => `${s.name}[${s.lat?.toFixed(4)},${s.lng?.toFixed(4)}]`).join(", ")}`,
+    `UA: ${navigator.userAgent}`
+  ].join("\n");
+
+  document.getElementById("sheet").innerHTML = `
+    <h2 style="margin:0;font-size:18px;">🐞 現在の状態（送信用）</h2>
+    <p style="margin:4px 0 0;font-size:12px;color:#64748b;">これをコピーしてチャットに貼ってもらえれば、原因が一発でわかります！</p>
+    <pre class="diag-pre" id="diagPre">${esc(report)}</pre>
+    <button class="cta gmap" id="copyDiagBtn">📋 この状態をコピーする</button>
+    <button class="cta sub" id="closeBtn">閉じる</button>
+  `;
+  document.getElementById("backdrop").classList.add("open");
+  document.getElementById("closeBtn").onclick = closeSheet;
+  document.getElementById("copyDiagBtn").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(report);
+      document.getElementById("copyDiagBtn").textContent = "✅ コピーしました！チャットに貼ってください";
+    } catch (_) {
+      alert("長押しで上の文字を選択してコピーしてください。");
+    }
+  };
+}
+document.getElementById("diagBtn").onclick = openDiag;
+document.getElementById("diagBtn2").onclick = openDiag;
+
+function closeSheet() { document.getElementById("backdrop").classList.remove("open"); }
+document.getElementById("backdrop").onclick = e => { if (e.target.id === "backdrop") closeSheet(); };
+
+function resetForm() {
+  state.editingId = null;
+  document.getElementById("formHeading").textContent = "➕ お店を登録";
+  document.getElementById("inName").value = "";
+  document.getElementById("inItem").value = "";
+  document.getElementById("inPrice").value = "";
+  document.getElementById("inRain").value = "";
+  document.getElementById("photoPrev").textContent = "📷";
+  state.formPhoto = "";
+  state.formLat = null;
+  state.formLng = null;
+  document.getElementById("formGpsText").textContent = "未設定（今のGPS or 地図タップで決められます）";
+  document.getElementById("cancelEditBtn").style.display = "none";
+}
+
+function startEdit(id) {
+  const s = state.shops.find(x => x.id === id);
+  if (!s) return;
+  state.editingId = id;
+  document.getElementById("formHeading").textContent = "✏️ お店を編集";
+  document.getElementById("inName").value = s.name;
+  document.getElementById("inItem").value = s.item || "";
+  document.getElementById("inPrice").value = s.price || "";
+  document.getElementById("inCat").value = s.cat || "食べ歩き";
+  document.getElementById("inRain").value = s.rainText || "";
+  state.formPhoto = s.photo || "";
+  document.getElementById("photoPrev").innerHTML = s.photo ? `<img src="${s.photo}" style="width:100%;height:100%;object-fit:cover;">` : (s.emoji || "📷");
+  state.formLat = s.lat;
+  state.formLng = s.lng;
+  document.getElementById("formGpsText").textContent = s.lat != null ? `現在の登録座標：${s.lat.toFixed(6)}, ${s.lng.toFixed(6)}` : "未設定";
+  document.getElementById("cancelEditBtn").style.display = "block";
+  switchTab("add");
+}
+document.getElementById("cancelEditBtn").onclick = () => { resetForm(); switchTab("list"); };
+
+document.getElementById("formPickMapBtn").onclick = () => {
+  state.pickMode = true;
+  document.getElementById("pickText").textContent = "📍 新しい場所を地図上でタップ！";
+  document.getElementById("pickBanner").classList.add("show");
+  switchTab("map");
+};
+document.getElementById("cancelPickBtn").onclick = () => {
+  state.pickMode = false;
+  document.getElementById("pickBanner").classList.remove("show");
+  switchTab("add");
+};
 
 function renderList() {
   const el = document.getElementById("shopList");
@@ -459,35 +562,51 @@ function renderList() {
         <div style="font-weight:800;font-size:14px;">${esc(s.name)}</div>
         <div style="font-size:11px;color:#64748b;">${esc(s.item)} · ${esc(s.price)}</div>
       </div>
-      <button class="pill" data-del="${s.id}" style="color:#dc2626;">削除</button>
+      <div class="mini-btns">
+        <button class="mini-btn" data-edit="${s.id}">編集</button>
+        <button class="mini-btn del" data-del="${s.id}">削除</button>
+      </div>
     </div>`).join("") || `<p class="sub">登録がありません。</p>`;
-  el.querySelectorAll("[data-del]").forEach(b => {
-    b.onclick = () => { state.shops = state.shops.filter(x => x.id !== b.dataset.del); saveShops(); renderList(); renderMap(); };
+  el.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => startEdit(b.dataset.edit));
+  el.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+    state.shops = state.shops.filter(x => x.id !== b.dataset.del);
+    saveShops(); renderList(); renderMap();
   });
 }
 
 function getGps(cb) {
-  if (!navigator.geolocation) return alert("GPS非対応の環境です。");
+  if (!navigator.geolocation) { state.gpsError = "GPS非対応"; return alert("GPS非対応の環境です。"); }
+  document.getElementById("gpsPill").textContent = "📍 取得中…";
   navigator.geolocation.getCurrentPosition(pos => {
     state.userLat = pos.coords.latitude;
     state.userLng = pos.coords.longitude;
+    state.userAcc = pos.coords.accuracy;
+    state.gpsError = "OK";
     map.setView([state.userLat, state.userLng], 17);
-    document.getElementById("gpsPill").textContent = "📍 GPS取得済";
-    document.getElementById("gpsPill").classList.add("ok");
+    const p = document.getElementById("gpsPill");
+    p.textContent = "📍 GPS取得済";
+    p.classList.add("ok");
     renderMap();
     if (cb) cb(pos.coords);
-  }, () => alert("位置情報の許可を確認してください。"), { enableHighAccuracy: true, timeout: 10000 });
+  }, err => {
+    state.gpsError = `エラー(${err.code}): ${err.message}`;
+    document.getElementById("gpsPill").textContent = "📍 GPS失敗";
+    alert("位置情報を取得できませんでした：" + err.message);
+  }, { enableHighAccuracy: true, timeout: 12000 });
 }
 document.getElementById("gpsPill").onclick = () => getGps();
-document.getElementById("formGpsBtn").onclick = () => getGps(c => {
-  state.formLat = c.latitude; state.formLng = c.longitude;
-  document.getElementById("formGpsText").textContent = `✅ ${c.latitude.toFixed(6)}, ${c.longitude.toFixed(6)}（±${Math.round(c.accuracy)}m）`;
-});
+document.getElementById("formGpsBtn").onclick = () => {
+  document.getElementById("formGpsText").textContent = "GPS取得中…";
+  getGps(c => {
+    state.formLat = c.latitude; state.formLng = c.longitude;
+    document.getElementById("formGpsText").textContent = `✅ ${c.latitude.toFixed(6)}, ${c.longitude.toFixed(6)}（±${Math.round(c.accuracy)}m）`;
+  });
+};
 
 document.getElementById("rainBtn").onclick = () => {
   state.rainy = !state.rainy;
   const b = document.getElementById("rainBtn");
-  b.textContent = state.rainy ? "🌧 雨（割引中）" : "☀️ 晴れ";
+  b.textContent = state.rainy ? "🌧 雨割ON" : "☀️ 晴れ";
   b.classList.toggle("rainy", state.rainy);
   renderMap();
 };
@@ -514,25 +633,25 @@ document.getElementById("saveBtn").onclick = () => {
   const name = document.getElementById("inName").value.trim();
   if (!name) return alert("お店の名前を入れてください。");
   const c = map.getCenter();
-  state.shops.push({
-    id: "u_" + Date.now(), name,
+  const data = {
+    name,
     item: document.getElementById("inItem").value.trim() || "商品",
     price: document.getElementById("inPrice").value.trim() || "",
     cat: document.getElementById("inCat").value,
     rainText: document.getElementById("inRain").value.trim(),
     lat: state.formLat ?? c.lat,
     lng: state.formLng ?? c.lng,
-    photo: state.formPhoto,
-    emoji: "🛍️"
-  });
+    photo: state.formPhoto
+  };
+  if (state.editingId) {
+    const idx = state.shops.findIndex(x => x.id === state.editingId);
+    if (idx >= 0) state.shops[idx] = { ...state.shops[idx], ...data };
+  } else {
+    state.shops.push({ id: "u_" + Date.now(), emoji: "🛍️", ...data });
+  }
   saveShops();
-  document.getElementById("inName").value = "";
-  document.getElementById("inItem").value = "";
-  document.getElementById("inPrice").value = "";
-  document.getElementById("inRain").value = "";
-  document.getElementById("photoPrev").textContent = "📷";
-  state.formPhoto = ""; state.formLat = null; state.formLng = null;
-  document.getElementById("formGpsText").textContent = "未取得";
+  resetForm();
+  map.setView([data.lat, data.lng], 17);
   switchTab("map");
 };
 
@@ -542,19 +661,33 @@ document.getElementById("clearAll").onclick = () => { if (confirm("全部消し�
 document.getElementById("camStartBtn").onclick = async () => {
   try {
     if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
-      try { await DeviceOrientationEvent.requestPermission(); } catch (_) {}
+      try {
+        const res = await DeviceOrientationEvent.requestPermission();
+        state.compassStatus = `iOS許可:${res}`;
+      } catch (e) { state.compassStatus = `許可エラー:${e.message}`; }
     }
     const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
     state.stream = stream;
+    state.camStatus = "起動中";
     const v = document.getElementById("camVideo");
     v.srcObject = stream; v.style.display = "block";
     document.getElementById("arBg").style.display = "none";
     window.addEventListener("deviceorientation", e => {
-      if (typeof e.webkitCompassHeading === "number") { state.heading = e.webkitCompassHeading; renderAR(); }
-      else if (typeof e.alpha === "number") { state.heading = 360 - e.alpha; renderAR(); }
+      if (typeof e.webkitCompassHeading === "number") {
+        state.heading = e.webkitCompassHeading;
+        state.compassStatus = "受信中(iOS)";
+        renderAR();
+      } else if (typeof e.alpha === "number") {
+        state.heading = 360 - e.alpha;
+        state.compassStatus = "受信中(alpha)";
+        renderAR();
+      }
     });
     getGps();
-  } catch (_) { alert("カメラを起動できませんでした。"); }
+  } catch (e) {
+    state.camStatus = `エラー:${e.message}`;
+    alert("カメラを起動できませんでした：" + e.message);
+  }
 };
 
 // Swipe AR fallback
