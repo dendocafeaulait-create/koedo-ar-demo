@@ -487,6 +487,7 @@ function openDiag() {
     <p style="margin:4px 0 0;font-size:12px;color:#64748b;">これをコピーしてチャットに貼ってもらえれば、原因が一発でわかります！</p>
     <pre class="diag-pre" id="diagPre">${esc(report)}</pre>
     <button class="cta gmap" id="copyDiagBtn">📋 この状態をコピーする</button>
+    <button class="cta edit" id="hardReloadBtn">🔄 キャッシュ削除して最新版に更新（登録店は残る）</button>
     <button class="cta sub" id="closeBtn">閉じる</button>
   `;
   document.getElementById("backdrop").classList.add("open");
@@ -498,6 +499,21 @@ function openDiag() {
     } catch (_) {
       alert("長押しで上の文字を選択してコピーしてください。");
     }
+  };
+  document.getElementById("hardReloadBtn").onclick = async () => {
+    try {
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      }
+      if ("serviceWorker" in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(r => r.unregister()));
+      }
+    } catch (_) {}
+    const url = new URL(location.href);
+    url.searchParams.set("t", String(Date.now()));
+    location.replace(url.toString());
   };
 }
 document.getElementById("diagBtn").onclick = openDiag;
