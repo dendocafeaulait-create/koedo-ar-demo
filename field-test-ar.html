@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>現地テスト版 v5 マップ＆AR店舗登録</title>
+<title>現地テスト版 v6 マップ＆AR店舗登録</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
@@ -192,7 +192,7 @@
     <div id="map"></div>
     <div class="top-bar">
       <div style="display:flex;gap:5px;align-items:center;">
-        <span class="pill ver">v5</span>
+        <span class="pill ver">v6</span>
         <button class="pill" id="gpsPill">📍 現在地へ</button>
         <button class="pill" id="mapStyleBtn">🗺 地図切替</button>
       </div>
@@ -297,7 +297,7 @@
 </div>
 
 <script>
-const APP_VERSION = "v5 (2026-12-30 GSI/OSM/Photo tiles + fix blank map)";
+const APP_VERSION = "v6 (2026-12-30 clean OSM default + GSI pale + aerial)";
 const KEY = "koedo_field_map_ar_v3";
 const SAMPLES = [
   { id: "s1", name: "時の鐘（サンプル）", item: "撮影スポット", price: "FREE", cat: "その他", rainText: "", lat: 35.9234, lng: 139.4832, emoji: "🔔", photo: "" },
@@ -356,8 +356,8 @@ function esc(s) { return String(s||"").replace(/[&<>"']/g, m => ({"&":"&amp;","<
 const map = L.map("map", { zoomControl: false }).setView([35.9234, 139.4826], 16);
 
 const TILE_LAYERS = [
-  { name: "地理院", url: "https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png", attr: "&copy; 国土地理院" },
-  { name: "OSM", url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", attr: "&copy; OpenStreetMap" },
+  { name: "標準(OSM)", url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", attr: "&copy; OpenStreetMap" },
+  { name: "淡色地図", url: "https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png", attr: "&copy; 国土地理院" },
   { name: "航空写真", url: "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg", attr: "&copy; 国土地理院" }
 ];
 let currentTile = null;
